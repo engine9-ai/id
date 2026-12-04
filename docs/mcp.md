@@ -121,6 +121,34 @@ against the signed-in person.
 Superadmins can see hundreds of accounts. The button shows a search box above
 8 accounts and lists at most 100 at a time.
 
+### Limit the list to accounts with your plugin (recommended)
+
+`mcp.accounts()` and the button list every account the person may open, not
+only the ones your product works in. To list only accounts that have a
+plugin installed, narrow the list with the server's `account` tool, command
+`search`, and its `plugins` filter. The server checks each account's database
+for the plugin, so this is the reliable way to scope the list:
+
+```js
+const all = await mcp.accounts();
+const res = await mcp.call('account', {
+  command: 'search',
+  plugins: ['your-plugin-package'],   // matches the plugin path, name or table prefix
+  ids: all.map((a) => a.id),          // up to 100 per call; chunk longer lists
+  limit: 100,
+  max_scan: 100,
+  concurrency: 8,
+});
+const have = new Set(res.accounts.map((a) => a.account_id));
+const withPlugin = all.filter((a) => have.has(a.id));
+```
+
+Recommended: use this filter, and do not filter by guessing from account
+names or tags. Each account is probed, so a long list takes a few seconds.
+Accounts whose database cannot be reached are left out, and the response's
+`warnings` say which ones. Since `mcpButton` reads `mcp.accounts()`, you can
+replace that method on the connection so the picker shows only `withPlugin`.
+
 ## Calling tools
 
 ```js
