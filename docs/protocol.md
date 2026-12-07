@@ -193,6 +193,11 @@ Query:
   `consent` always show the consent page, even when the Grant already
   covers the request (see [Change your Delegate information](#change-your-delegate-information)).
   `login` sends a signed-out browser to sign in first.
+- `max_age` — optional. The most seconds since the person last signed in
+  (`auth_time`) this Domain accepts. Default 28800 (8 hours, Delegate's
+  `MAX_AUTH_AGE_SECONDS`); clamped to 300 seconds at least and Delegate's
+  `SESSION_TTL` (30 days) at most. A sign-in older than that signs in again
+  before the request is answered. See [Sign-in window](#sign-in-window-max_age).
 - `reason` — optional. Why the Domain sends a signed-in person back. The
   only value is `access_denied`: the Domain signed them in but did not let
   them in. It implies `prompt=select`, and the consent page opens with a
@@ -290,6 +295,44 @@ Codes: `interaction_required`, `login_required`, `level_unavailable`,
 redirects. Its `requestIdentity` rejects with `insecure_domain` on any plain
 `http:` page other than `localhost` / `127.0.0.1`.
 
+## Sign-in window (`max_age`)
+
+A Delegate session lives up to `SESSION_TTL` (30 days). Each request
+decides how old a sign-in it accepts: its `max_age`, or 8 hours when it
+sends none. Age counts from the last sign-in (`auth_time`), not from the
+last request, so a window never slides.
+
+- **Within the window** the request is answered as for any signed-in
+  browser: silently when a Grant covers it, otherwise the share screen.
+  Delegate does not go back to the provider.
+- **Older than the window** the browser counts as signed out for this
+  request: `prompt=none` gets `login_required`, and anything else goes to
+  `/login?reauth=1`, which says the Domain asks for a fresh sign-in and
+  never sends the browser straight back.
+- **Tighten** (a bank, a clinic): send a small `max_age`. The shortest is
+  300 seconds: a sign-in takes a while to come back from the provider, so
+  `0` cannot mean "this instant". A fresh sign-in means the person went
+  back through the provider, which may sign a known browser straight in;
+  it is not a password prompt.
+- **Loosen** (a campaign, a nonprofit): send up to 2592000 (30 days).
+- **Level 3** holds within the same window. **Level 4** also needs its
+  second factor within `MAX_STRONG_AUTH_AGE_SECONDS` (1 hour); `max_age`
+  can shorten that but never lengthen it. A Level 4 request whose second
+  factor is older signs in again.
+- The Identity Token carries `auth.auth_time`, so a Domain can also check
+  the age itself.
+- Delegate's own pages use the default window, so a Domain's long
+  `max_age` never loosens them. `/whoami` reports `loggedIn: false` and no
+  email past 8 hours. Changing your own account on `/user` (adding or
+  removing an address, the default address, what a Domain sees) needs a
+  sign-in within the last hour.
+
+A session stops counting before its time when the User chooses **Sign out
+everywhere** on `/user` (every browser and device), logs out on that
+browser, or their Firebase account is deleted, disabled, or signed out by
+an administrator (Delegate checks at most once an hour per session).
+Identity Tokens a Domain already holds keep working until their `exp`.
+
 ## When a Delegate screen appears
 
 Sign-in has five steps. Delegate owns 2–4. The Domain owns 1 and 5.
@@ -313,7 +356,8 @@ A first-time visitor to a Domain always sees step 4. That is Delegate's
 value: they confirm what to share.
 
 **Provider Selector (`/login`)** appears when the browser has no Delegate
-session and `min_level` is above 0 (a signed-out Level 0 request is answered
+session, or one older than the request's [sign-in window](#sign-in-window-max_age),
+and `min_level` is above 0 (a signed-out Level 0 request is answered
 silently), or `prompt=login` or `switch=1` was sent. It then stays on
 screen, with its buttons, when any of these holds:
 
@@ -591,7 +635,7 @@ for every login, `requestIdentity({ …, loginLevel: 2 })` for one request, or
 
 ## Bridge (popup)
 
-`GET /identity/bridge?domain=<host[:port]>&min_level=&prompt=&reason=&login_level=&login_providers=&brand_name=&brand_color=&brand_logo=&brand_wordmark=&brand_background=&brand_text=&brand_card=&brand_card_text=&brand_font=&brand_google=&expires_in=&nonce=&state=`
+`GET /identity/bridge?domain=<host[:port]>&min_level=&prompt=&reason=&login_level=&login_providers=&brand_name=&brand_color=&brand_logo=&brand_wordmark=&brand_background=&brand_text=&brand_card=&brand_card_text=&brand_font=&brand_google=&expires_in=&max_age=&nonce=&state=`
 
 Top-level popup so SameSite=Lax cookies apply. Same consent logic as authorize.
 On success, `postMessage` to `window.opener`:
@@ -686,6 +730,9 @@ returns to a path on delegate (the consent page links here).
 ## Logout
 
 - `POST /auth/logout` — ends the User session on delegate (existing).
+- `POST /user/sessions/end` — Sign out everywhere (the button on `/user`):
+  every Delegate session the User has, on every browser and device, stops
+  counting. Identity Tokens already issued keep working until `exp`.
 - `GET /identity/logout?domain=&return_to=` — redirect-style logout so a Domain
   can end the delegate session and return. Redirects only when `return_to` is
   on that `domain` and the domain is allowed (`ALLOWED_DOMAINS` or
@@ -709,11 +756,13 @@ Implemented in delegate `src/lib/levels.ts`.
   `emailLink` and the email is verified. Email-link sign-in is offered only
   on the `login_level=2` screen ([Sign-in screen](#sign-in-screen-login_level)).
 - **3 Trusted Provider Confirmed** — User authenticated via a provider in
-  `TRUSTED_PROVIDERS` (default `google.com`), and `auth_time` is within
-  `MAX_AUTH_AGE_SECONDS` (default 86400).
+  `TRUSTED_PROVIDERS` (default `google.com`), and `auth_time` is within the
+  request's [sign-in window](#sign-in-window-max_age) (`max_age`, default
+  `MAX_AUTH_AGE_SECONDS`, 28800).
 - **4 Trusted Provider Strongly Confirmed** — Level 3 plus Firebase
-  `sign_in_second_factor` or `amr` includes `mfa` / `swk`. Freshness default
-  3600s.
+  `sign_in_second_factor` or `amr` includes `mfa` / `swk`, within
+  `MAX_STRONG_AUTH_AGE_SECONDS` (3600) or the request's `max_age` when
+  that is shorter.
 
 Achieved level is `min(evidence, max_level)`. If still `< min_level` after
 interaction, `level_unavailable`.

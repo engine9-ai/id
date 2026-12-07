@@ -170,6 +170,7 @@ export interface Engine9IdProvider {
     brand?: SignInBrand;
     loginHint?: string;
     expiresIn?: number;
+    maxAge?: number;
     nonce?: string;
     state?: string;
     responseMode?: ResponseMode;
@@ -187,6 +188,7 @@ export interface Engine9IdProvider {
     brand?: SignInBrand;
     loginHint?: string;
     expiresIn?: number;
+    maxAge?: number;
     nonce?: string;
     state?: string;
   }): Promise<string> | string;
@@ -240,6 +242,14 @@ export interface Engine9IdConfig {
    */
   expiresIn?: number;
   /**
+   * `max_age` for every login from this client: the most seconds since the
+   * visitor last signed in to Delegate that this site accepts. A sign-in
+   * older than that signs in again first. Delegate defaults to 28800
+   * (8 hours) and clamps it to 300 seconds–30 days: smaller for a bank,
+   * larger for a campaign. Each request can override it.
+   */
+  maxAge?: number;
+  /**
   /**
    * Warn on the console (`[engine9-id]`) when Delegate will show its
    * provider screen (popup mode, several providers, or `loginLevel: 2`).
@@ -272,6 +282,8 @@ export interface RequestIdentityOptions {
    * Delegate defaults to 28800 (8 hours) and clamps at 30 days.
    */
   expiresIn?: number;
+  /** Oldest Delegate sign-in this request accepts, in seconds (`max_age`). Default: the client's `maxAge`. */
+  maxAge?: number;
   mode: IdentityMode;
   returnTo?: string;
   responseMode?: ResponseMode;
@@ -295,6 +307,8 @@ export interface ChangeDelegateInfoOptions {
   loginLevel?: LoginLevel;
   loginProviders?: LoginProviders;
   expiresIn?: number;
+  /** Oldest Delegate sign-in accepted, in seconds (`max_age`). */
+  maxAge?: number;
   mode?: IdentityMode;
   returnTo?: string;
   responseMode?: ResponseMode;
@@ -309,6 +323,8 @@ export interface EnsureLevelOptions {
   loginLevel?: LoginLevel;
   loginProviders?: LoginProviders;
   expiresIn?: number;
+  /** Oldest Delegate sign-in accepted, in seconds (`max_age`). */
+  maxAge?: number;
   returnTo?: string;
   responseMode?: ResponseMode;
 }
@@ -331,6 +347,8 @@ export interface SignInOptions {
   /** Sign-in branding. Delegate opens a single provider by itself. */
   brand?: SignInBrand;
   expiresIn?: number;
+  /** Oldest Delegate sign-in accepted, in seconds (`max_age`). */
+  maxAge?: number;
   /** Page Delegate returns to. Default: this page. */
   returnTo?: string;
   responseMode?: ResponseMode;

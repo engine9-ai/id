@@ -4,8 +4,29 @@ This file lists what changed in each release, what was retired, and what a
 site should change. The current way to do things is in [README.md](README.md).
 
 Only releases from the last week are listed. Pin the version you install
-(`@engine9/id@1.18.0`); a copy of `id.iife.js` you saved earlier is the
+(`@engine9/id@1.19.0`); a copy of `id.iife.js` you saved earlier is the
 version it was saved from.
+
+## 1.19.0: choose how old a Delegate sign-in your site accepts
+
+Delegate now keeps a sign-in for up to 30 days instead of about an hour,
+and each request says how old a sign-in it accepts (`max_age`). Within
+that window a returning visitor gets a token without going back to
+Google; older sign-ins go to Google first.
+
+- New option `maxAge` (seconds) on `createEngine9Id` and on
+  `requestIdentity`, `signIn`, `ensureLevel`, and `changeDelegateInfo`.
+  Delegate defaults to 28800 (8 hours) and clamps it to 300 seconds–30
+  days. Level 3 holds within the same window; Level 4 still needs its
+  second factor within the last hour.
+- Visitors can now **Sign out everywhere** from their Delegate page.
+  Tokens your site already holds keep working until they expire.
+
+| Your site | What to change |
+| --- | --- |
+| Is fine with an 8-hour window | Nothing |
+| Wants a fresh sign-in more often (a bank, a clinic) | `createEngine9Id({ maxAge: 900 })`, or per request |
+| Wants returning visitors to stay signed in longer (a campaign, a nonprofit) | `createEngine9Id({ maxAge: 2592000 })` |
 
 ## 1.18.0: connect a page to an engine9 MCP server
 

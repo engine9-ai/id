@@ -199,6 +199,7 @@ export function createEngine9Id(config: Engine9IdConfig = {}): Engine9Id {
     const loginProviders = opts.loginProviders ?? config.loginProviders;
     const brand = opts.brand ?? config.brand;
     const expiresIn = opts.expiresIn ?? config.expiresIn;
+    const maxAge = opts.maxAge ?? config.maxAge;
     warnDowngrades(
       skipDowngrades({
         mode: opts.mode,
@@ -220,6 +221,7 @@ export function createEngine9Id(config: Engine9IdConfig = {}): Engine9Id {
       reason: opts.reason,
       loginLevel,
       expiresIn,
+      maxAge,
       fields: opts.fields,
     });
     const shared = {
@@ -235,6 +237,7 @@ export function createEngine9Id(config: Engine9IdConfig = {}): Engine9Id {
       brand,
       loginHint: opts.loginHint,
       expiresIn,
+      maxAge,
       nonce,
       state,
     };
@@ -360,6 +363,7 @@ export function createEngine9Id(config: Engine9IdConfig = {}): Engine9Id {
           loginLevel: opts.loginLevel,
           loginProviders: opts.loginProviders,
           expiresIn: opts.expiresIn,
+          maxAge: opts.maxAge,
         });
         if (silent && meetsLevel(silent, n)) return silent;
       } catch (err) {
@@ -381,6 +385,7 @@ export function createEngine9Id(config: Engine9IdConfig = {}): Engine9Id {
       loginLevel: opts.loginLevel,
       loginProviders: opts.loginProviders,
       expiresIn: opts.expiresIn,
+      maxAge: opts.maxAge,
     });
   };
 
@@ -403,6 +408,7 @@ export function createEngine9Id(config: Engine9IdConfig = {}): Engine9Id {
       loginLevel: opts.loginLevel,
       loginProviders: opts.loginProviders,
       expiresIn: opts.expiresIn,
+      maxAge: opts.maxAge,
     });
   };
 
@@ -448,6 +454,7 @@ export function createEngine9Id(config: Engine9IdConfig = {}): Engine9Id {
       loginProviders: opts.loginProviders,
       brand: opts.brand ?? config.brand,
       expiresIn: opts.expiresIn,
+      maxAge: opts.maxAge,
       returnTo: opts.returnTo,
       responseMode: opts.responseMode,
       mode: 'redirect',

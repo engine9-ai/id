@@ -59,6 +59,12 @@ export interface AuthorizeUrlOptions {
    * 28800 (8 hours) and clamps at 30 days.
    */
   expiresIn?: number;
+  /**
+   * `max_age`: the most seconds since the visitor last signed in to Delegate
+   * that this site accepts. Older sign-ins sign in again first. Delegate
+   * defaults to 28800 (8 hours) and clamps it to 300 seconds–30 days.
+   */
+  maxAge?: number;
   nonce?: string;
   state?: string;
   responseMode?: 'fragment' | 'query';
@@ -81,6 +87,12 @@ export interface BridgeUrlOptions {
   loginHint?: string;
   /** Identity Token lifetime in seconds (`expires_in`). */
   expiresIn?: number;
+  /**
+   * `max_age`: the most seconds since the visitor last signed in to Delegate
+   * that this site accepts. Older sign-ins sign in again first. Delegate
+   * defaults to 28800 (8 hours) and clamps it to 300 seconds–30 days.
+   */
+  maxAge?: number;
   nonce?: string;
   state?: string;
   bridgeEndpoint?: string;
@@ -145,6 +157,7 @@ export function authorizeUrl(opts: AuthorizeUrlOptions): string {
   setBrand(url.searchParams, opts.brand);
   setOptional(url.searchParams, 'login_hint', opts.loginHint?.trim());
   setOptional(url.searchParams, 'expires_in', opts.expiresIn);
+  setOptional(url.searchParams, 'max_age', opts.maxAge);
   setOptional(url.searchParams, 'nonce', opts.nonce);
   setOptional(url.searchParams, 'state', opts.state);
   setOptional(url.searchParams, 'response_mode', opts.responseMode);
@@ -168,6 +181,7 @@ export function bridgeUrl(opts: BridgeUrlOptions): string {
   setBrand(url.searchParams, opts.brand);
   setOptional(url.searchParams, 'login_hint', opts.loginHint?.trim());
   setOptional(url.searchParams, 'expires_in', opts.expiresIn);
+  setOptional(url.searchParams, 'max_age', opts.maxAge);
   setOptional(url.searchParams, 'nonce', opts.nonce);
   setOptional(url.searchParams, 'state', opts.state);
   return url.toString();

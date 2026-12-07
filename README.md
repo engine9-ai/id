@@ -903,13 +903,13 @@ Guides: [with-core](./docs/with-core.md), [declared roles](./docs/declared-roles
 
 ### Full client API
 
-`createEngine9Id({ provider?, delegateUrl?, domain?, storage?, core?, fetchImpl?, loginLevel?, loginProviders?, brand?, expiresIn?, warn?, debug? })`
+`createEngine9Id({ provider?, delegateUrl?, domain?, storage?, core?, fetchImpl?, loginLevel?, loginProviders?, brand?, expiresIn?, maxAge?, warn?, debug? })`
 
 | Method | What it does |
 | ------ | ------------ |
 | `getIdentity()` | Verified, unexpired token payload, or `null` |
 | `getDomainUnid()` | `identity.sub`, else the last stored Domain UNID |
-| `requestIdentity({ minLevel, maxLevel?, fields?, prompt?, loginLevel?, brand?, loginHint?, expiresIn?, mode, returnTo?, responseMode? })` | Start login. `popup` opens `/identity/bridge`; `redirect` navigates to `/identity/authorize`. `loginLevel: 2` adds the email sign-in link. `expiresIn` sets Identity Token lifetime in seconds (delegate default 28800 / 8 hours, max 30 days) |
+| `requestIdentity({ minLevel, maxLevel?, fields?, prompt?, loginLevel?, brand?, loginHint?, expiresIn?, maxAge?, mode, returnTo?, responseMode? })` | Start login. `popup` opens `/identity/bridge`; `redirect` navigates to `/identity/authorize`. `loginLevel: 2` adds the email sign-in link. `expiresIn` sets Identity Token lifetime in seconds (delegate default 28800 / 8 hours, max 30 days). `maxAge` is the oldest Delegate sign-in this site accepts, in seconds (default 28800 / 8 hours, 300 to 30 days): smaller for a bank, larger for a campaign. See [Sign-in window](docs/protocol.md#sign-in-window-max_age) |
 | `handleCallback()` | Read `#delegate_token` or `?delegate_token` on return, verify, store, clean the URL |
 | `signIn({ minLevel?, fields?, loginHint?, brand?, returnTo?, … })` | A full-page login. Returns the stored identity, without redirecting, when already signed in at `minLevel`. See [The simple button](#the-simple-button) |
 | `finishSignIn({ onSignedIn?, onCoreError? })` | On page load: finish a returning login, run `core.login()` when `core` is set, then `onSignedIn({ identity, session })`. `null` when nothing came back |

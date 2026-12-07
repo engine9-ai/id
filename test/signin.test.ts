@@ -106,6 +106,14 @@ describe('signIn', () => {
     );
   });
 
+  it('sends the client maxAge, and lets a request override it', async () => {
+    const { id, buildAuthorizeUrl } = redirectingClient({ maxAge: 900 });
+    await id.signIn();
+    expect(buildAuthorizeUrl).toHaveBeenLastCalledWith(expect.objectContaining({ maxAge: 900 }));
+    await id.signIn({ maxAge: 2592000 });
+    expect(buildAuthorizeUrl).toHaveBeenLastCalledWith(expect.objectContaining({ maxAge: 2592000 }));
+  });
+
   it('does not redirect when the visitor is already signed in at that Level', async () => {
     const keys = await createTestKeys();
     const token = await signIdentityToken(keys, { sub: `${DOMAIN}:here`, level: 2 });

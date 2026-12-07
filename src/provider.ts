@@ -38,6 +38,8 @@ export interface BuildAuthorizeOptions {
   loginHint?: string;
   /** Identity Token lifetime in seconds (`expires_in`). */
   expiresIn?: number;
+  /** `max_age`: oldest Delegate sign-in this site accepts, in seconds. */
+  maxAge?: number;
   nonce?: string;
   state?: string;
   responseMode?: ResponseMode;
@@ -57,6 +59,8 @@ export interface BuildBridgeOptions {
   loginHint?: string;
   /** Identity Token lifetime in seconds (`expires_in`). */
   expiresIn?: number;
+  /** `max_age`: oldest Delegate sign-in this site accepts, in seconds. */
+  maxAge?: number;
   nonce?: string;
   state?: string;
 }
@@ -133,6 +137,7 @@ export function createDelegateProvider(
         brand: opts.brand,
         loginHint: opts.loginHint,
         expiresIn: opts.expiresIn,
+        maxAge: opts.maxAge,
         nonce: opts.nonce,
         state: opts.state,
         responseMode: opts.responseMode,
@@ -156,6 +161,7 @@ export function createDelegateProvider(
         brand: opts.brand,
         loginHint: opts.loginHint,
         expiresIn: opts.expiresIn,
+        maxAge: opts.maxAge,
         nonce: opts.nonce,
         state: opts.state,
         bridgeEndpoint: discovery.identity_bridge_endpoint,

@@ -158,4 +158,15 @@ describe('authorizeUrl', () => {
       '86400',
     );
   });
+
+  it('sends max_age only when asked, on authorize and bridge', () => {
+    const base = {
+      delegateUrl: 'https://delegate.network',
+      domain: 'site.example',
+      returnTo: 'https://site.example/callback',
+    };
+    expect(new URL(authorizeUrl(base)).searchParams.has('max_age')).toBe(false);
+    expect(new URL(authorizeUrl({ ...base, maxAge: 900 })).searchParams.get('max_age')).toBe('900');
+    expect(new URL(bridgeUrl({ ...base, maxAge: 2592000 })).searchParams.get('max_age')).toBe('2592000');
+  });
 });
