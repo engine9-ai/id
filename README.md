@@ -213,6 +213,21 @@ The dialog stays open behind Delegate's popups and updates when they answer.
 Use it in your header on every page instead of separate Log in, Change your
 Delegate information, and Log out buttons.
 
+### Why each part is there
+
+Every site that rebuilds sign-in as its own "Log in" link or window loses one
+of these, and the visitor gets stuck in a way the site cannot see. Use the
+widget; change its labels and colours, not its parts.
+
+| Part | Why it is needed | What breaks without it |
+| --- | --- | --- |
+| **The email on the button** | People sign in to Delegate with more than one address (work, personal, a client's). They need to see which one this site got before they act on it. | Someone posts, buys or reports as the wrong address and only finds out later, or never. |
+| **Switch email** (Delegate's share screen, `prompt=select`) | Delegate returns the address it remembers without asking, so a plain "Log in" always comes back as the same one. Switch email is the only way to choose another, or add one. | A visitor signed in as the wrong address cannot become the right one. Logging out of your site does not help: the next Log in returns the same address. |
+| **Log out, with the Delegate choice** (`logoutDelegate: 'ask'`) | Ending only your site's session leaves Delegate signed in, which is right on the visitor's own computer and wrong on a shared one. Only the visitor knows which. | On a shared computer the next person is signed in as the last one. |
+| **Level and fields** (`minLevel`, `fields`) on every login and switch | A switch is a new login: it has to meet the same Level and share the same fields, or the site receives an address it cannot use. | A switch "succeeds" with an unverified address the server then refuses, with no way back. |
+| **The `state` checks** (and `state_mismatch` treated as "sign in again") | A return from Delegate must answer a request this browser made. | A stale tab or a link opened in another browser shows an error, or worse, signs in the wrong request. |
+| **`onLogin` hands the result to your server** (`id.core.login()`) | The server decides who someone is and what they may do; the page only shows it. | Pages that trust what the browser says. |
+
 The quick start above is the whole setup. Everything is configurable from
 the call:
 
@@ -351,6 +366,59 @@ whole time, but a cold server can still make it feel long:
   history, recommendations) after the button has updated.
 - Return the `user` from `onLogin` so the widget does not need a second
   request to learn who logged in.
+
+### Inside a frame on another site
+
+Some widgets live in your site's page but are shown inside someone else's: a
+feedback panel, a comments box, a support chat, served from your origin in an
+`<iframe>`. Use the same Login widget there, with two settings the browser
+forces on you. Everything else stays as above.
+
+```js
+const id = createEngine9Id({
+  storage: 'session',
+  core: { apiUrl: '/api', publicApiKey: 'e9publickey_…', session: 'token' },
+});
+loginWidget({
+  id,
+  target: '#login',
+  mode: 'popup',
+  minLevel: 3,
+  fields: ['email'],
+  logoutDelegate: 'ask',
+  async onLogin() {
+    const { session } = await id.core.login();
+    return { email: session.email, role: null, level: session.level };
+  },
+});
+// Your own routes get the session from the widget's client:
+await id.core.fetch(`${location.origin}/your/route`, { method: 'POST', body: JSON.stringify(data) });
+```
+
+- **`mode: 'popup'`.** Delegate refuses to be shown inside a frame, so a
+  redirect would fail. The popup answers the frame (your origin) by
+  `postMessage`.
+- **`session: 'token'`, with `storage: 'session'`.** Inside another site,
+  your cookie is a third-party cookie: browsers do not keep or send it, so
+  `session: 'cookie'` signs the visitor in and then forgets them. With
+  `'token'`, core returns the session to the widget, which keeps it in the
+  frame's own storage (your origin, separate for each site that shows the
+  frame, unreadable by that site's page) and sends it as
+  `X-Engine9-Session`. `id.core.fetch()` adds it to any request, including
+  an absolute URL on your origin for your own routes.
+- **Your server checks that header** as it checks the cookie: verify it with
+  core (`auth.verifySession(token)`), apply the same Level and access rules,
+  and answer 401 when it is missing or expired so the widget shows Log in
+  again. Accept it only on the routes the frame calls, and only from your
+  own origin (`Origin` header).
+- **Do not** replace the widget with a "Sign in" link or a window of your
+  own because it is in a frame. That is how the frame loses Switch email,
+  and a visitor signed in to Delegate as the wrong address cannot report,
+  comment or ask as the right one.
+
+The visitor signs in once per tab in the frame, even when they are already
+signed in to your site in another tab: the two are different storage, by
+design of the browser.
 
 ## Content gates in HTML
 
