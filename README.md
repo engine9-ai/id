@@ -371,8 +371,46 @@ whole time, but a cold server can still make it feel long:
 
 Some widgets live in your site's page but are shown inside someone else's: a
 feedback panel, a comments box, a support chat, served from your origin in an
-`<iframe>`. Use the same Login widget there, with two settings the browser
-forces on you. Everything else stays as above.
+`<iframe>`. Log in there works as it does everywhere: **one click on the
+inline Log in with Google, a full-page sign-in, straight to Google.** Only the
+page that goes to Delegate changes: it is the whole tab, not the frame.
+
+Do not use `mode: 'popup'` for Log in from a frame. Delegate cannot go
+straight to Google in a popup (Google cuts the window off from the page that
+opened it), so the person gets Delegate's own Sign in button in a second
+window, then Google in a third.
+
+How the tab signs in and gets back to the frame (Folio's Report a problem
+panel does exactly this: `folio-server/src/embed.js`):
+
+1. **The frame keeps a secret.** It makes a random string, keeps it in its own
+   `sessionStorage` (your origin, separate for each site, unreadable by that
+   site's page), along with anything the person typed.
+2. **The tab goes to your server.** The frame asks the page (`postMessage`;
+   your script on the site does `location.assign`) to open
+   `https://you.example/frame-signin?challenge=<SHA-256 of the secret>&return=<the page>`.
+   Your server checks the return page is on a site you serve, then starts a
+   redirect sign-in bound to this browser with core:
+   `auth.beginLogin({ returnTo, cookieName, data: { challenge, back } })`.
+   Delegate goes straight to Google and back.
+3. **Your server hands back a one-time code.** On the return,
+   `auth.finishLogin(token, { state, cookie, cookieName })` gives you core's
+   session token. Keep it for a minute or two under a random code (store only
+   the code's hash), and redirect to `back#signin=<code>`. Use
+   `auth.readLoginRequest` to send a cancelled sign-in back with a reason.
+4. **Only the frame can claim it.** Your script on the page takes the code out
+   of the address and opens the frame with it. The frame posts code and secret
+   to your server, which checks `SHA-256(secret)` against the challenge, the
+   `Origin` header, and the expiry, deletes the code, and answers with the
+   session token. The site's page saw the code but not the secret.
+5. **The frame keeps the session as a token.** Inside another site your cookie
+   is a third-party cookie: browsers do not keep or send it. Use
+   `session: 'token'` with `storage: 'session'`, and put the claimed token
+   where the client keeps it (`sessionStorage`, key `engine9_core_session`).
+
+Signed in, show the Login widget for who is signed in, Switch email and Log
+out. Switch email opens Delegate's address chooser in a window, which is fine:
+that screen is Delegate's own and needs no provider.
 
 ```js
 const id = createEngine9Id({
@@ -381,8 +419,8 @@ const id = createEngine9Id({
 });
 loginWidget({
   id,
-  target: '#login',
-  mode: 'popup',
+  target: '#who',            // hidden until signed in; your Log in with Google starts step 2
+  mode: 'popup',             // used only by Switch email inside a frame
   minLevel: 3,
   fields: ['email'],
   logoutDelegate: 'ask',
@@ -395,26 +433,15 @@ loginWidget({
 await id.core.fetch(`${location.origin}/your/route`, { method: 'POST', body: JSON.stringify(data) });
 ```
 
-- **`mode: 'popup'`.** Delegate refuses to be shown inside a frame, so a
-  redirect would fail. The popup answers the frame (your origin) by
-  `postMessage`.
-- **`session: 'token'`, with `storage: 'session'`.** Inside another site,
-  your cookie is a third-party cookie: browsers do not keep or send it, so
-  `session: 'cookie'` signs the visitor in and then forgets them. With
-  `'token'`, core returns the session to the widget, which keeps it in the
-  frame's own storage (your origin, separate for each site that shows the
-  frame, unreadable by that site's page) and sends it as
-  `X-Engine9-Session`. `id.core.fetch()` adds it to any request, including
-  an absolute URL on your origin for your own routes.
-- **Your server checks that header** as it checks the cookie: verify it with
-  core (`auth.verifySession(token)`), apply the same Level and access rules,
-  and answer 401 when it is missing or expired so the widget shows Log in
-  again. Accept it only on the routes the frame calls, and only from your
-  own origin (`Origin` header).
-- **Do not** replace the widget with a "Sign in" link or a window of your
-  own because it is in a frame. That is how the frame loses Switch email,
-  and a visitor signed in to Delegate as the wrong address cannot report,
-  comment or ask as the right one.
+- **Your server checks the `X-Engine9-Session` header** as it checks the
+  cookie: verify it with core (`auth.verifySession(token)`), apply the same
+  Level and access rules, and answer 401 when it is missing or expired so the
+  frame shows Log in again. Accept it only on the routes the frame calls, and
+  only from your own origin (`Origin` header).
+- **Do not** drop the widget once signed in, or replace it with an email line
+  of your own. That is how the frame loses Switch email, and a visitor signed
+  in to Delegate as the wrong address cannot report, comment or ask as the
+  right one.
 
 The visitor signs in once per tab in the frame, even when they are already
 signed in to your site in another tab: the two are different storage, by
