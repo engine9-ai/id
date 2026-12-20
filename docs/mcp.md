@@ -408,7 +408,9 @@ A response may be JSON or `text/event-stream` (`data:` lines). A `404` means
 the server dropped the MCP session: initialize again. A `401` means the token
 ended: sign in again.
 
-The `user` tool returns `{ uid, email, isSuperadmin, accounts }`, with
+The `whoami` tool returns who is signed in and their role:
+`{ email, uid, kind, client, scopes, role }`. For the account list, the `user`
+tool returns `{ uid, email, isSuperadmin, accounts }`, with
 `accounts` keyed by `account_id`:
 `{ name, type, parent_ids, disabled, tags, level }`.
 
