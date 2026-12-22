@@ -38,8 +38,9 @@ export const SITE_KEY_REJECTED = 'site_key_rejected';
  * The answers that stop a sign-in on a Site with @engine9/core 1.22.0
  * or later. Each is a DelegateIdentityError whose `code` is the reason.
  *
- * - `login_reassigned`: the address now signs in through a different Delegate
- *   account; the Site's administrator decides.
+ * - `login_reassigned`: the address was first used here with a different
+ *   Delegate account. The same person signs in with that one; for anyone
+ *   else the Site's administrator decides.
  * - `login_locked`: an administrator turned this sign-in off.
  * - `sign_in_off`: the Site has no sign-in (its database has no
  *   @engine9/schemas/login plugin). Only the Site's owner can fix it.

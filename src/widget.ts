@@ -11,8 +11,9 @@
  * the site's: the widget lists them and calls `onRoleChange`.
  *
  * When the site refuses a sign-in (`onLogin` throws one of LOGIN_STOPS, as
- * @engine9/core 1.22.0 does), the dialog shows why and the choices: Sign in
- * with a different address. With core's cookie session it also offers Add a
+ * @engine9/core 1.22.0 does), the dialog shows why and the choices: Use a
+ * different account (when the address is known under another Delegate
+ * account), and Sign in with a different address. With core's cookie session it also offers Add a
  * sign-in address. These live only
  * here: a site adds no link or page of its own for them.
  */
@@ -21,7 +22,7 @@ import { createEngine9Id } from './client';
 import { DelegateIdentityError, insecureDomainMessage, isLoginStop, isSiteKeyRejected, isStateMismatch } from './errors';
 import { describeLevel } from './levels';
 import { meetsRequiredAuth, type DeclaredRoleRegistry, type RequiredAuth } from './roles';
-import type { Engine9Id, Engine9IdConfig, Identity, IdentityMode } from './types';
+import type { Engine9Id, Engine9IdConfig, Identity, IdentityMode, ReturnReason } from './types';
 import { DEFAULT_DELEGATE_URL } from './types';
 import { isInsecureUrl, parseDelegateCallback, trimSlash } from './url';
 
@@ -73,6 +74,7 @@ export interface LoginWidgetLabels {
   loginReassigned: string;
   loginLocked: string;
   signInOff: string;
+  differentAccount: string;
   differentAddress: string;
   addAddress: string;
   /** `{email}` is replaced. */
@@ -183,9 +185,10 @@ const DEFAULT_LABELS: LoginWidgetLabels = {
   chooseRole: 'Choose a role',
   logout: 'Log out',
   logoutDelegate: 'Also sign out of Delegate in this browser',
-  loginReassigned: "This address signs in to an account here through a different Delegate account. Ask the site's administrator.",
+  loginReassigned: "This address was used here before with a different Delegate account. If that account is yours too, use it to sign in. If it is not, ask the site's administrator.",
   loginLocked: "This sign-in is turned off. Ask the site's administrator.",
   signInOff: "This site does not have sign-in yet. If you run it, add the login plugin: npx e9core upgrade --plugin @engine9/schemas/login",
+  differentAccount: 'Use a different account',
   differentAddress: 'Sign in with a different address',
   addAddress: 'Add a sign-in address',
   stopUsing: 'Stop signing in with {email}',
@@ -522,9 +525,15 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
     else text = labels.loginLocked;
     // No sign-in on the site: another address would stop the same way.
     if (stop.code === 'sign_in_off') return `<p class="refused" role="alert">${esc(text)}</p>`;
+    // The same address under another Delegate account: another address would not
+    // reach that account, so the account comes first.
+    const otherAccount = stop.code === 'login_reassigned';
     return (
       `<p class="refused" role="alert">${esc(text)}</p>` +
-      `<button class="btn primary" type="button" data-action="different-address">${esc(labels.differentAddress)}</button>`
+      (otherAccount
+        ? `<button class="btn primary" type="button" data-action="different-account">${esc(labels.differentAccount)}</button>`
+        : '') +
+      `<button class="btn${otherAccount ? '' : ' primary'}" type="button" data-action="different-address">${esc(labels.differentAddress)}</button>`
     );
   };
 
@@ -694,14 +703,18 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
       state.status = { text: email ? `${siteName} now sees ${email}.` : 'Updated.', kind: 'ok' };
     });
 
-  /* From a stop: Delegate's share screen, with an emailed code, to pick or add the right address. */
-  const differentAddress = (): Promise<void> =>
+  /*
+    From a stop, with an emailed code offered too: `access_denied` opens
+    Delegate's share screen to pick or add the right address,
+    `different_account` its sign-in screen to pick another account.
+  */
+  const fromStop = (reason: ReturnReason): Promise<void> =>
     run('Waiting for Delegate…', async () => {
       state.stop = null;
       const identity = await id.changeDelegateInfo({
         ...request,
         mode: 'popup',
-        reason: 'access_denied',
+        reason,
         loginLevel: request.loginLevel ?? 2,
       });
       if (!identity) return;
@@ -812,7 +825,10 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
         void logout();
         break;
       case 'different-address':
-        void differentAddress();
+        void fromStop('access_denied');
+        break;
+      case 'different-account':
+        void fromStop('different_account');
         break;
       case 'add-address':
         void addAddress();

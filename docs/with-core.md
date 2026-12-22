@@ -121,7 +121,9 @@ Sign-in needs the login plugin (`@engine9/schemas/login`) in the site's
 database, which a site adds on purpose (no edition includes it). Without it, core refuses every
 sign-in (`sign_in_off`) and the Login button says so.
 When core refuses a sign-in (`login_reassigned`, `login_locked`), the
-Login button shows why, with **Sign in with a different address**. Keep
+Login button shows why, with **Sign in with a different address**, and for
+`login_reassigned` (the address was first used here with another Delegate
+account) **Use a different account** first. Keep
 that in the button: do not add a page or link of your own for it. With
 `session: 'cookie'` the button also offers **Add a sign-in address**. On
 an access-denied message, add

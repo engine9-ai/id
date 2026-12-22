@@ -11,8 +11,10 @@ export type Prompt = 'none' | 'select' | 'consent' | 'login';
  * `access_denied`: the Site signed them in but did not let them in. Delegate
  * shows the share screen (it implies `prompt: 'select'`) with a notice in its
  * own words, so the visitor can pick another address or account.
+ * `different_account`: the Site knows this address under another Delegate
+ * account. Delegate goes straight to its sign-in screen to pick that account.
  */
-export type ReturnReason = 'access_denied';
+export type ReturnReason = 'access_denied' | 'different_account';
 
 export type ResponseMode = 'fragment' | 'query';
 
@@ -264,7 +266,7 @@ export interface RequestIdentityOptions {
   fields?: string[];
   optionalFields?: string[];
   prompt?: Prompt;
-  /** Why the Site sends the visitor back (`'access_denied'`). See `ReturnReason`. */
+  /** Why the Site sends the visitor back. See `ReturnReason`. */
   reason?: ReturnReason;
   /** Sign-in screen for this request. Default: the client's `loginLevel`, else `3`. */
   loginLevel?: LoginLevel;
@@ -298,6 +300,7 @@ export interface ChangeDelegateInfoOptions {
   /**
    * `'access_denied'` on an access-denied message: Delegate tells the visitor
    * this Site did not let them in with the address they shared.
+   * `'different_account'` opens the account picker instead.
    */
   reason?: ReturnReason;
   minLevel?: number;

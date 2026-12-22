@@ -44,7 +44,7 @@ export interface AuthorizeUrlOptions {
   fields?: string[] | string;
   optionalFields?: string[] | string;
   prompt?: string;
-  /** `reason`: why the Site sends the visitor back (`access_denied`). Implies `prompt=select`. */
+  /** `reason`: why the Site sends the visitor back (`access_denied`, `different_account`). */
   reason?: string;
   /** `login_level`: delegate sign-in screen. `2` adds an email sign-in link. */
   loginLevel?: number;

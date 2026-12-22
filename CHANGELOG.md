@@ -4,8 +4,28 @@ This file lists what changed in each release, what was retired, and what a
 site should change. The current way to do things is in [README.md](README.md).
 
 Only releases from the last week are listed. Pin the version you install
-(`@engine9/id@1.19.0`); a copy of `id.iife.js` you saved earlier is the
+(`@engine9/id@1.20.0`); a copy of `id.iife.js` you saved earlier is the
 version it was saved from.
+
+## 1.20.0: Use a different account, when an address belongs to another one
+
+When core refuses a sign-in with `login_reassigned` (the address was first
+used on the site with another Delegate account), the Login button now says
+that account may be the person's own and offers **Use a different account**
+first. It opens Delegate's account picker, not the share screen. **Sign in
+with a different address** is still there as the second choice.
+
+- `reason` on `requestIdentity` and `changeDelegateInfo` also takes
+  `'different_account'`. A Delegate that does not know it shows the share
+  screen.
+- New widget label `differentAccount`. The default `loginReassigned` text
+  changed.
+
+| Your site | What to change |
+| --- | --- |
+| Uses the Login button | Nothing beyond the version |
+| Sets `labels.loginReassigned` | Mention the new button, or remove your text to use the default |
+| Sets other `labels` in another language | Add `differentAccount` |
 
 ## 1.19.0: choose how old a Delegate sign-in your site accepts
 

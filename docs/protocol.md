@@ -198,11 +198,16 @@ Query:
   `MAX_AUTH_AGE_SECONDS`); clamped to 300 seconds at least and Delegate's
   `SESSION_TTL` (30 days) at most. A sign-in older than that signs in again
   before the request is answered. See [Sign-in window](#sign-in-window-max_age).
-- `reason` — optional. Why the Domain sends a signed-in person back. The
-  only value is `access_denied`: the Domain signed them in but did not let
-  them in. It implies `prompt=select`, and the consent page opens with a
+- `reason` — optional. Why the Domain sends a signed-in person back.
+  `different_account`: the Domain knows this address under another Delegate
+  account. Delegate goes straight to its sign-in screen to pick that account,
+  even when the browser is signed in, then answers the request as usual (an
+  account that already shares with the Domain goes through with no page). It
+  ignores `prompt` other than `none`, and `login_hint`. Send `prompt=select`
+  with it: a Delegate that does not know the value then shows the consent page.
+  `access_denied`: the Domain signed them in but did not let them in. It implies `prompt=select`, and the consent page opens with a
   notice in Delegate's own words that the Domain did not let them in with
-  the address they shared. `prompt=none` ignores it. Any other value is
+  the address they shared. `prompt=none` ignores both. Any other value is
   ignored. Delegate never shows text the Domain sends.
 - `login_level` — `2` or `3` (default `3`). Which sign-in screen a
   signed-out browser sees. `3` offers trusted providers only; `2` adds an

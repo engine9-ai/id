@@ -364,10 +364,28 @@ describe('loginWidget: sign-in stops (core 1.22.0)', () => {
     expect(p.dialog.hasAttribute('open')).toBe(false);
   });
 
-  it('login_locked and login_reassigned say to ask the administrator, signed out, with a different address offered', async () => {
+  it('login_reassigned offers a different account first, which opens the account picker', async () => {
+    const { id, onLogin } = coreId(stop('login_reassigned'));
+    widget = loginWidget({ id, mode: 'popup', onLogin });
+    const p = parts(widget);
+    p.trigger.click();
+    p.action('login')!.click();
+    await settle();
+    expect(p.dialog.querySelector('.btn.primary')).toBe(p.action('different-account'));
+    expect(p.action('different-account')!.textContent).toBe('Use a different account');
+    p.action('different-account')!.click();
+    await settle();
+    expect(id.changeDelegateInfo).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'popup', reason: 'different_account', loginLevel: 2 }),
+    );
+    expect(onLogin).toHaveBeenCalledTimes(2);
+    expect(p.dialog.hasAttribute('open')).toBe(false);
+  });
+
+  it('login_locked and login_reassigned mention the administrator, signed out, with a different address offered', async () => {
     for (const [code, text] of [
       ['login_locked', 'This sign-in is turned off'],
-      ['login_reassigned', 'through a different Delegate account'],
+      ['login_reassigned', 'used here before with a different Delegate account'],
     ]) {
       const { id, onLogin } = coreId(stop(code));
       widget = loginWidget({ id, mode: 'popup', onLogin });
@@ -378,6 +396,8 @@ describe('loginWidget: sign-in stops (core 1.22.0)', () => {
       expect(p.dialog.hasAttribute('open')).toBe(true);
       expect(p.dialog.textContent).toContain(text);
       expect(p.action('different-address')?.textContent).toBe('Sign in with a different address');
+      expect(p.dialog.textContent).toContain("the site's administrator");
+      expect(Boolean(p.action('different-account'))).toBe(code === 'login_reassigned');
       expect(p.trigger.textContent).toBe('Login');
       widget.destroy();
       widget = undefined;
