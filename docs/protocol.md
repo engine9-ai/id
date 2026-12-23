@@ -479,7 +479,7 @@ Codes (the default):
   cannot tell anyone whether an address has a code waiting.
 - Verify is rate limited per address and per IP, on top of the 5 tries.
 - Endpoints (Delegate's own pages only, same-origin): `POST /auth/email-code`
-  `{ email, continue, timeZone? }` → `{ sent: true }` or
+  `{ email, continue, purpose?, timeZone? }` → `{ sent: true }` or
   `{ sent: false, reason }`;
   `POST /auth/email-code/verify` `{ email, code }` →
   `{ verified: true, link }` or `{ verified: false, reason }`:
@@ -496,10 +496,15 @@ Codes (the default):
   | `used` | Already signed in with it. |
   | `too_many_tries` | 5 wrong tries. |
 
+- Delegate's own "Add an email address" page uses a code too, with
+  `purpose: "add_email"`, whatever the Domain asked for.
+
 Links (`login_email=link`), and links opened in other browsers:
 
 - Delegate mails the link itself, branded for the Domain ("Sign in to
-  {name}", from "{name} via Delegate"). The link works once.
+  {name}", from "{name} via Delegate"). The email carries a short link on
+  Delegate's host (`/c?k=…`), which redirects to the sign-in page. The link
+  works once.
 - Opened in another tab of the browser that asked, it hands the sign-in to
   the tab that asked, which continues the original request (popup or
   redirect) as if Google had finished.
