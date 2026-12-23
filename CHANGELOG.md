@@ -4,8 +4,30 @@ This file lists what changed in each release, what was retired, and what a
 site should change. The current way to do things is in [README.md](README.md).
 
 Only releases from the last week are listed. Pin the version you install
-(`@engine9/id@1.20.0`); a copy of `id.iife.js` you saved earlier is the
+(`@engine9/id@1.21.0`); a copy of `id.iife.js` you saved earlier is the
 version it was saved from.
+
+## 1.21.0: Switch email asks before it changes who you are
+
+The address on the site and the Delegate account in Delegate's window can
+differ. The Login button now says which is which, and stops before a switch
+that would lose access.
+
+- **Switch email** to an address on another Delegate account asks first, on
+  a site with core's cookie session: **Add it and keep my access**, **Switch
+  anyway**, or **Stay signed in as …**. Within one Delegate account it
+  switches at once, as before.
+- While Delegate's window is open, the dialog says who the person still is
+  on the site.
+- The text under **Switch email** and **Add a sign-in address** says how
+  they differ.
+- New widget labels: `switchTitle`, `switchWarning`, `keepAccess`,
+  `switchAnyway`, `staySignedIn`.
+
+| Your site | What to change |
+| --- | --- |
+| Uses the Login button | Nothing beyond the version |
+| Sets `labels` in another language | Add the five new labels |
 
 ## 1.20.0: Use a different account, when an address belongs to another one
 

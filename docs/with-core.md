@@ -125,7 +125,10 @@ Login button shows why, with **Sign in with a different address**, and for
 `login_reassigned` (the address was first used here with another Delegate
 account) **Use a different account** first. Keep
 that in the button: do not add a page or link of your own for it. With
-`session: 'cookie'` the button also offers **Add a sign-in address**. On
+`session: 'cookie'` the button also offers **Add a sign-in address**, and
+Switch email to an address on another Delegate account asks before it signs
+in as that account, because core treats it as another person unless it was
+added. On
 an access-denied message, add
 `<button data-e9-change-delegate data-e9-reason="access_denied">` (or call
 `id.changeDelegateInfo({ reason: 'access_denied' })`) so the fix is one

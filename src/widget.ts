@@ -79,6 +79,15 @@ export interface LoginWidgetLabels {
   addAddress: string;
   /** `{email}` is replaced. */
   stopUsing: string;
+  /** Title of the question before a switch to another Delegate account. `{new}` is replaced. */
+  switchTitle: string;
+  /** The question itself. `{new}`, `{email}` (the current address) and `{site}` are replaced. */
+  switchWarning: string;
+  /** Add the new address to the current person instead of switching. */
+  keepAccess: string;
+  switchAnyway: string;
+  /** `{email}` is replaced. */
+  staySignedIn: string;
 }
 
 export interface LoginWidgetContext {
@@ -192,6 +201,12 @@ const DEFAULT_LABELS: LoginWidgetLabels = {
   differentAddress: 'Sign in with a different address',
   addAddress: 'Add a sign-in address',
   stopUsing: 'Stop signing in with {email}',
+  switchTitle: 'Switch to {new}?',
+  switchWarning:
+    '{new} is on a different Delegate account from {email}. Unless you already added it to {site}, switching signs you in as a separate person, without the access {email} has.',
+  keepAccess: 'Add it and keep my access',
+  switchAnyway: 'Switch anyway',
+  staySignedIn: 'Stay signed in as {email}',
 };
 
 const FIELD_NAMES: Record<string, string> = {
@@ -255,6 +270,7 @@ dialog {
   box-shadow: 0 24px 64px rgba(10, 14, 30, .28);
 }
 dialog::backdrop { background: rgba(10, 14, 30, .45); }
+.btn + .btn, .fine + .btn { margin-top: 8px; }
 .top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .x {
@@ -416,6 +432,8 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
     stop: { code: string } | null;
     /** After Add a sign-in address: the old address the person may stop using. */
     retireOffer: string | null;
+    /** Switch email came back from another Delegate account: ask before signing in as it. */
+    confirmSwitch: { identity: Identity; from: string; to: string } | null;
   } = {
     user: options.user,
     role: options.role ?? options.user?.role ?? null,
@@ -424,7 +442,10 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
     logoutDelegate: options.logoutDelegate === true,
     stop: null,
     retireOffer: null,
+    confirmSwitch: null,
   };
+  /** Delegate accounts (Domain UNIDs) added to this person since the page loaded: no need to ask about them. */
+  const added = new Set<string>();
 
   // Core's cookie session: the dialog can add a sign-in address itself.
   const coreCookie = id.core?.session === 'cookie';
@@ -466,7 +487,12 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
     user: state.user ?? null,
   });
 
-  const site = (text: string): string => text.replace(/\{site\}/g, siteName);
+  const site = (text: string): string => text.replace(/\{site\}/g, () => siteName);
+  /** `{email}` is the address the site has now, `{new}` the one from Delegate. One pass, so neither is read as a pattern. */
+  const fill = (text: string, email: string, next: string): string =>
+    text.replace(/\{(site|email|new)\}/g, (_, name: string) =>
+      name === 'site' ? siteName : name === 'email' ? email : next,
+    );
 
   const renderTrigger = (v: View): void => {
     // In redirect mode the button is the whole login: hold it until the page leaves.
@@ -537,16 +563,27 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
     );
   };
 
-  const addressSection = (): string => {
+  const addressSection = (v: View): string => {
     if (!coreCookie) return '';
     return (
       `<section><h3>Sign-in addresses</h3>` +
       `<button class="btn" type="button" data-action="add-address">${esc(labels.addAddress)}</button>` +
-      `<p class="fine">Sign in to another email or Delegate account; both sign you in here after that.</p>` +
+      `<p class="fine">Let another address sign you in here too, with the same access${v.email ? ` as ${esc(v.email)}` : ''}.</p>` +
       (state.retireOffer
         ? `<button class="btn" type="button" data-action="retire-address">${esc(labels.stopUsing.replace(/\{email\}/g, state.retireOffer))}</button>`
         : '') +
       `</section>`
+    );
+  };
+
+  const confirmBody = (): string => {
+    const ask = state.confirmSwitch;
+    if (!ask) return '';
+    return (
+      `<p class="muted">${esc(fill(labels.switchWarning, ask.from, ask.to))}</p>` +
+      `<button class="btn primary" type="button" data-action="keep-access">${esc(labels.keepAccess)}</button>` +
+      `<button class="btn" type="button" data-action="switch-anyway">${esc(labels.switchAnyway)}</button>` +
+      `<button class="btn" type="button" data-action="stay">${esc(fill(labels.staySignedIn, ask.from, ask.to))}</button>`
     );
   };
 
@@ -588,8 +625,8 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
         : '') +
       `<section><h3>Email</h3>` +
       `<button class="btn" type="button" data-action="switch-email">${esc(labels.switchEmail)}</button>` +
-      `<p class="fine">Pick another address, add one, or use a different Google account.</p></section>` +
-      addressSection() +
+      `<p class="fine">Use a different address on ${esc(siteName)}.</p></section>` +
+      addressSection(v) +
       rolesSection(v) +
       `<section>` +
       (ask
@@ -602,7 +639,10 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
   const render = (): void => {
     const v = view();
     renderTrigger(v);
-    const title = site(v.signedIn ? labels.signedInTitle : labels.title);
+    const ask = state.confirmSwitch;
+    const title = ask
+      ? fill(labels.switchTitle, ask.from, ask.to)
+      : site(v.signedIn ? labels.signedInTitle : labels.title);
     const top = branding
       ? `<span class="brand">${DELEGATE_MARK}<span>Delegate</span></span>`
       : '';
@@ -612,7 +652,7 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
     dialog.innerHTML =
       `<div class="top">${top}<button class="x" type="button" data-action="close" aria-label="Close">×</button></div>` +
       `<h2 id="e9-title">${esc(title)}</h2>` +
-      (state.stop ? stopBody() : v.signedIn ? signedInBody(v) : signedOutBody()) +
+      (state.stop ? stopBody() : ask ? confirmBody() : v.signedIn ? signedInBody(v) : signedOutBody()) +
       `<p class="status${state.status?.kind === 'err' ? ' err' : ''}" role="status">${esc(state.busy ?? state.status?.text ?? '')}</p>` +
       foot;
     if (state.busy) {
@@ -694,14 +734,72 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
       if (!roles.length || state.role) close();
     });
 
-  const switchEmail = (): Promise<void> =>
-    run('Waiting for Delegate…', async () => {
+  /*
+    Delegate's window names the Delegate account, which can be another address
+    than this site has. Say here who the person still is.
+  */
+  const waitingToChoose = (): string => {
+    const email = view().email;
+    return `Choose an address in the Delegate window.${email ? ` Until you do, you are still ${email} on ${siteName}.` : ''}`;
+  };
+
+  /*
+    Core signs a person in by their Delegate account. Another account is
+    another person there, unless it was added, so a switch to one can lose
+    access. Core's session says which account this one is; null when there is
+    nothing to ask (same account, or no session to lose).
+  */
+  const otherAccount = async (
+    identity: Identity,
+    from: string | null,
+  ): Promise<{ identity: Identity; from: string; to: string } | null> => {
+    if (!coreCookie || added.has(identity.sub)) return null;
+    const session = await id.core!.me().catch(() => null);
+    if (!session?.domainUnid || session.domainUnid === identity.sub) return null;
+    const current = from ?? (typeof session.email === 'string' ? session.email : null) ?? 'your current sign-in';
+    // The stored identity is the new account's already; the site's session is not.
+    if (state.user === undefined) state.user = { email: current, level: session.level };
+    return { identity, from: current, to: identity.fields?.email ?? 'The address you chose' };
+  };
+
+  const finishSwitch = async (identity: Identity): Promise<void> => {
+    await afterIdentity(identity);
+    const email = view().email;
+    state.status = { text: email ? `${siteName} now sees ${email}.` : 'Updated.', kind: 'ok' };
+  };
+
+  const switchEmail = (): Promise<void> => {
+    const from = view().email;
+    return run(waitingToChoose(), async () => {
       const identity = await id.changeDelegateInfo({ ...request, mode: 'popup' });
       if (!identity) return;
-      await afterIdentity(identity);
-      const email = view().email;
-      state.status = { text: email ? `${siteName} now sees ${email}.` : 'Updated.', kind: 'ok' };
+      const ask = await otherAccount(identity, from);
+      if (ask) {
+        state.confirmSwitch = ask;
+        open();
+        return;
+      }
+      await finishSwitch(identity);
     });
+  };
+
+  const switchAnyway = (): Promise<void> => {
+    const ask = state.confirmSwitch;
+    if (!ask) return Promise.resolve();
+    return run('Switching…', async () => {
+      state.confirmSwitch = null;
+      await finishSwitch(ask.identity);
+    });
+  };
+
+  const keepAccess = (): Promise<void> => {
+    const ask = state.confirmSwitch;
+    if (!ask) return Promise.resolve();
+    return run('Saving…', async () => {
+      state.confirmSwitch = null;
+      await finishAdd(ask.identity, ask.from);
+    });
+  };
 
   /*
     From a stop, with an emailed code offered too: `access_denied` opens
@@ -723,16 +821,28 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
     });
 
   /* Add a sign-in address: a second Delegate account proves itself while this session stays. */
-  const addAddress = (): Promise<void> =>
-    run('Waiting for Delegate…', async () => {
-      const old = view().email;
+  const addAddress = (): Promise<void> => {
+    const old = view().email;
+    return run(waitingToChoose(), async () => {
       const identity = await id.changeDelegateInfo({ ...request, mode: 'popup' });
       if (!identity) return;
-      await id.core!.addAddress();
-      const added = identity.fields?.email ?? null;
-      state.retireOffer = old && added && old.toLowerCase() !== added.toLowerCase() ? old : null;
-      state.status = { text: added ? `${added} now signs you in too.` : 'Added.', kind: 'ok' };
+      await finishAdd(identity, old);
     });
+  };
+
+  const finishAdd = async (identity: Identity, old: string | null): Promise<void> => {
+    await id.core!.addAddress();
+    added.add(identity.sub);
+    const email = identity.fields?.email ?? null;
+    const other = Boolean(old && email && old.toLowerCase() !== email.toLowerCase());
+    state.retireOffer = other ? old : null;
+    state.status = {
+      text: email
+        ? `${email} now signs you in too.${other ? ` You are still signed in as ${old}; to use the new address now, click ${labels.switchEmail}.` : ''}`
+        : 'Added.',
+      kind: 'ok',
+    };
+  };
 
   const retireAddress = (): Promise<void> => {
     const email = state.retireOffer;
@@ -793,6 +903,7 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
     else dialog.removeAttribute('open');
     state.status = null;
     state.stop = null;
+    state.confirmSwitch = null;
   }
 
   const onDialogClick = (event: MouseEvent): void => {
@@ -835,6 +946,16 @@ export function loginWidget(options: LoginWidgetOptions = {}): LoginWidget {
         break;
       case 'retire-address':
         void retireAddress();
+        break;
+      case 'keep-access':
+        void keepAccess();
+        break;
+      case 'switch-anyway':
+        void switchAnyway();
+        break;
+      case 'stay':
+        state.confirmSwitch = null;
+        render();
         break;
     }
   };

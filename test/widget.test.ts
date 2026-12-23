@@ -433,6 +433,72 @@ describe('loginWidget: sign-in stops (core 1.22.0)', () => {
     expect(p.action('retire-address')).toBeNull();
   });
 
+  /** Signed in as pat@old.example (account `sub`); Delegate's window answers with work@example.com on `site.example:abc`. */
+  function switching(sub: string) {
+    const { id, core } = coreId(stop('login_locked'));
+    const me = vi.fn(async () => ({ personId: 1, domainUnid: sub, email: 'pat@old.example', level: 3 }));
+    Object.assign(core, { me });
+    const onLogin = vi.fn(async () => ({ email: 'work@example.com', level: 3 }));
+    widget = loginWidget({ id, siteName: 'Secrets', user: { email: 'pat@old.example', level: 3 }, onLogin });
+    const p = parts(widget);
+    p.trigger.click();
+    return { id, core, me, onLogin, p };
+  }
+
+  it('says who the person still is while the Delegate window is open', async () => {
+    const { p } = switching('site.example:abc');
+    p.action('switch-email')!.click();
+    expect(p.dialog.querySelector('.status')?.textContent).toContain('you are still pat@old.example on Secrets');
+    await settle();
+  });
+
+  it('Switch email within one Delegate account does not ask', async () => {
+    const { p, onLogin } = switching('site.example:abc');
+    p.action('switch-email')!.click();
+    await settle();
+    expect(p.action('keep-access')).toBeNull();
+    expect(onLogin).toHaveBeenCalledTimes(1);
+    expect(p.dialog.textContent).toContain('Secrets now sees work@example.com.');
+  });
+
+  it('Switch email to another Delegate account asks first, and can keep the access', async () => {
+    const { p, core, onLogin } = switching('site.example:other');
+    p.action('switch-email')!.click();
+    await settle();
+    expect(onLogin).not.toHaveBeenCalled();
+    expect(p.dialog.querySelector('h2')?.textContent).toBe('Switch to work@example.com?');
+    expect(p.dialog.textContent).toContain('without the access pat@old.example has');
+    p.action('keep-access')!.click();
+    await settle();
+    expect(core.addAddress).toHaveBeenCalledTimes(1);
+    expect(onLogin).not.toHaveBeenCalled();
+    expect(p.dialog.textContent).toContain('work@example.com now signs you in too. You are still signed in as pat@old.example');
+
+    // Added now, so switching to it loses nothing.
+    p.action('switch-email')!.click();
+    await settle();
+    expect(p.action('keep-access')).toBeNull();
+    expect(onLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('Switch anyway signs in as the other account; Stay changes nothing', async () => {
+    const { p, core, onLogin } = switching('site.example:other');
+    p.action('switch-email')!.click();
+    await settle();
+    p.action('stay')!.click();
+    expect(onLogin).not.toHaveBeenCalled();
+    expect(p.trigger.textContent).toBe('pat@old.example');
+    expect(p.action('switch-email')).not.toBeNull();
+
+    p.action('switch-email')!.click();
+    await settle();
+    p.action('switch-anyway')!.click();
+    await settle();
+    expect(core.addAddress).not.toHaveBeenCalled();
+    expect(onLogin).toHaveBeenCalledTimes(1);
+    expect(p.trigger.textContent).toBe('work@example.com');
+  });
+
   it('offers no address section without core\'s cookie session', () => {
     widget = loginWidget({ id: fakeId(identity()) });
     const p = parts(widget);
