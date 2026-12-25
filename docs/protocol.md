@@ -370,6 +370,7 @@ screen, with its buttons, when any of these holds:
 | --- | --- |
 | The request is a popup (`/identity/bridge`) | A browser blocks a window opened without a click, and the provider cannot run in the popup. |
 | `login_providers` lists more than one provider | The person has to pick. |
+| Safari, or any browser on iPhone or iPad, and the visit began outside a web page (a QR code, a link in an app) | iOS 27 has dropped Delegate's site data during a sign-in that reached the provider with no tap. |
 | `login_level=2` (and `min_level` below 3) | The email-link field is on the screen. |
 | `prompt=consent` | The person asked to review; the screen offers Continue or another account. |
 | The Domain is not allowed | Delegate's own look, Google only. |
